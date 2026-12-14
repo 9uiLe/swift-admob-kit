@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # TLC and the id index do not need Swift. They run beside the Swift and iOS
@@ -155,3 +155,20 @@ jobs:
           echo "Testing scheme ${scheme}"
           xcodebuild test -scheme "$scheme" -destination "$destination" \
             -parallel-testing-enabled NO
+
+  gate:
+    name: CI gate
+    if: always()
+    needs: [specs, core, ios]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every CI job to succeed
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          if echo "$NEEDS_JSON" | jq -e 'length > 0 and all(.[]; .result == "success")' >/dev/null; then
+            exit 0
+          fi
+          echo "::error::CI gate failed: a required job did not succeed"
+          exit 1
