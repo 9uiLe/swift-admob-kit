@@ -1,6 +1,6 @@
 import Foundation
 
-/// Guarantee ids shared with `specs/AdServing.tla`, `specs/invariants.json`, and `docs/specs-ja.md`.
+/// Guarantee ids shared with `specs/*.tla`, `specs/invariants.json`, and `docs/specs-ja.md`.
 enum InvariantID: String, CaseIterable {
     case offNoServe = "INV-OFF-NO-SERVE"
     case consentBeforeRequest = "INV-CONSENT-BEFORE-REQUEST"
@@ -17,4 +17,5 @@ enum InvariantID: String, CaseIterable {
     case revokeDropsInventory = "INV-REVOKE-DROPS-INVENTORY"
     case failDoesNotSpendCap = "INV-FAIL-DOES-NOT-SPEND-CAP"
     case prepareAttemptIsFinite = "INV-PREPARE-ATTEMPT-IS-FINITE"
+    case standInNotInProduction = "INV-STAND-IN-NOT-IN-PRODUCTION"
 }

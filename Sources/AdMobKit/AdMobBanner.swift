@@ -50,7 +50,7 @@ public struct AdMobBanner: View {
     }
 }
 
-private struct AdMobBannerRepresentable: UIViewRepresentable {
+struct AdMobBannerRepresentable: UIViewRepresentable {
     let authorization: BannerAuthorization
     let width: CGFloat
     let maximumHeight: CGFloat

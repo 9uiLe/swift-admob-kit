@@ -44,3 +44,4 @@ scripts/check_swiftlint.sh
 - Ads off, consent not allowed, and ad-free never request or show a new ad.
 - Do not add a force-production environment policy.
 - Do not commit production ad unit ids. Google's public demo ids are the only unit ids that belong in this repo.
+- UI tests use `StandInAdNetwork` via `AdComposition.useStandIn`, armed with `-AdMobKitStandIn` or `ADMOB_KIT_STAND_IN=1`. Do not point UI tests at Google test ads. `INV-STAND-IN-NOT-IN-PRODUCTION` (`specs/StandInGuard.tla`) must keep passing: a release build cannot arm the stand-in, and a production unit id must not show stand-in UI.

@@ -46,6 +46,8 @@ jobs:
           echo "76fbb13b38a2e4b954e761367bfaeeedaed75c50  /tmp/tla2tools.jar" | sha1sum -c
           java -XX:+UseParallelGC -jar /tmp/tla2tools.jar -workers auto \
             -config specs/AdServing.cfg specs/AdServing.tla
+          java -XX:+UseParallelGC -jar /tmp/tla2tools.jar -workers auto \
+            -config specs/StandInGuard.cfg specs/StandInGuard.tla
       - name: Test the platform-independent core
         run: scripts/test-core.sh
       - name: SwiftLint free-function rule

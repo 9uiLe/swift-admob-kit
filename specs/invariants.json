@@ -59,6 +59,10 @@
     {
       "id": "INV-PREPARE-ATTEMPT-IS-FINITE",
       "checks": ["swift", "ja"]
+    },
+    {
+      "id": "INV-STAND-IN-NOT-IN-PRODUCTION",
+      "checks": ["tla", "swift", "ja"]
     }
   ]
 }

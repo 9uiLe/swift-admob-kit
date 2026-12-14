@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 INDEX = ROOT / "specs" / "invariants.json"
-TLA = ROOT / "specs" / "AdServing.tla"
+SPECS = ROOT / "specs"
 JA = ROOT / "docs" / "specs-ja.md"
 TESTS = ROOT / "Tests" / "AdMobKitCoreTests"
 CATALOG = TESTS / "InvariantIDs.swift"
@@ -45,7 +45,9 @@ def main() -> int:
 
     catalog_text = CATALOG.read_text(encoding="utf-8")
     cases = case_names(catalog_text)
-    tla_ids = ids_in(TLA)
+    tla_ids: set[str] = set()
+    for path in sorted(SPECS.glob("*.tla")):
+        tla_ids |= ids_in(path)
     ja_ids = ids_in(JA) if JA.exists() else set()
     swift_ids = set()
     swift_outside_catalog = set()
@@ -59,7 +61,7 @@ def main() -> int:
 
     for identifier, checks in by_id.items():
         if "tla" in checks and identifier not in tla_ids:
-            errors.append(f"{identifier} is indexed for the TLA+ model but is missing from {TLA.relative_to(ROOT)}")
+            errors.append(f"{identifier} is indexed for the TLA+ model but is missing from specs/*.tla")
         if "ja" in checks and identifier not in ja_ids:
             errors.append(f"{identifier} is indexed for the Japanese notes but is missing from {JA.relative_to(ROOT)}")
         if "swift" in checks and identifier not in swift_outside_catalog:

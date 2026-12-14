@@ -112,7 +112,13 @@ python3 scripts/check_invariants.py
 java -XX:+UseParallelGC -jar tla2tools.jar -workers auto -config specs/AdServing.cfg specs/AdServing.tla
 scripts/test-core.sh
 scripts/check_swiftlint.sh
+java -XX:+UseParallelGC -jar tla2tools.jar -workers auto \
+  -config specs/StandInGuard.cfg specs/StandInGuard.tla
 ```
+
+## UI-test stand-in
+
+`StandInAdNetwork` implements the same port as Google, without importing it. `AdComposition.useStandIn` turns it on only when a debug process was launched with `-AdMobKitStandIn` or `ADMOB_KIT_STAND_IN=1`. Release builds ignore that flag. The stand-in reports an Xcode distribution, so unit ids stay on Google's demo ids, and it refuses to show UI for any other id (`INV-STAND-IN-NOT-IN-PRODUCTION`). Feature screens keep calling `AdSession` and `AdSlotBanner`. Identifiers and the launch flags are in the README.
 
 TLC explores a finite model (one fullscreen slot, caps 0, 1, 2, and unlimited, two enablements). The Swift test explores the real `AdServingState` with the same bounds made explicit so the search finishes. Unit-id selection is exhaustive over the observation enum in Swift; it is not duplicated in the TLA+ model.
 

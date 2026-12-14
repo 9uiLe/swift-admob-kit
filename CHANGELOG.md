@@ -28,6 +28,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `GoogleAdNetwork` as the iOS adapter. `NoAdNetwork` is the stand-in when no adapter is installed.
 - A TLA+ model of the decision rules, checked by TLC, plus exhaustive Swift checks of the same rules.
 - SwiftLint rule `no_top_level_function`, run in CI.
+- `StandInAdNetwork` and `AdSlotBanner` for UI tests. The stand-in does not link Google Mobile Ads. A release build cannot arm it, and it will not show UI for a production unit id.
 
 ## [0.1.0] - 2026-07-11
 

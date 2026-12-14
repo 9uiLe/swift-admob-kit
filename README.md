@@ -117,6 +117,45 @@ If `privacyOptionsRequired` is true after preparation, a visible control should 
 
 Switch the screen on `servingStatus` (`.off`, `.adFree`, `.preparing`, `.denied`, `.ready`) instead of combining booleans.
 
+Feature screens use `AdSlotBanner` from `AdMobKitCore`. It stays empty until the composition root installs a renderer.
+
+## UI tests
+
+Google's test ads make XCUITest flaky, and whether a real ad fills is the SDK's job. UI tests swap in `StandInAdNetwork`, which does not import or start Google Mobile Ads. The session still runs the same consent, off switch, cap, and show-order decisions. Only the last step is different: a plain banner of the requested height, and a full-screen page with a Close button. Rewarded formats also have an Earn reward button. There is no timer and no animation.
+
+Arm it from the test. A release build ignores these flags (`INV-STAND-IN-NOT-IN-PRODUCTION`).
+
+```swift
+let app = XCUIApplication()
+app.launchArguments.append("-AdMobKitStandIn")
+// Optional error paths:
+// app.launchEnvironment["ADMOB_KIT_STAND_IN_LOAD"] = "fail"
+// app.launchEnvironment["ADMOB_KIT_STAND_IN_PRESENT"] = "fail"
+app.launch()
+```
+
+Composition root, before any Google type is constructed:
+
+```swift
+if !AdComposition.useStandIn(on: ads, policy: policy) {
+    #if canImport(GoogleMobileAds)
+    ads.enable(policy, network: GoogleAdNetwork())
+    GoogleAdInstaller.installBannerRenderer()
+    #endif
+}
+```
+
+An end-to-end target that must not link the SDK depends only on `AdMobKitCore`. `canImport(GoogleMobileAds)` is then false, so the live branch is not compiled.
+
+| Identifier | What it is |
+| --- | --- |
+| `AdMobKit.StandIn.Banner` | Placeholder banner. Its height is the `maximumHeight` you passed. |
+| `AdMobKit.StandIn.Fullscreen` | Full-screen stand-in. The accessibility label is the slot name. |
+| `AdMobKit.StandIn.Close` | Close button. Interstitial and rewarded formats dismiss with `.dismissed` when this is tapped. |
+| `AdMobKit.StandIn.EarnReward` | Rewarded and rewarded-interstitial only. Tap returns `.rewarded(amount:)`. |
+
+The same constants are `StandInAccessibility` in `AdMobKitCore`.
+
 ## Environment safety
 
 With `.automatic`:
