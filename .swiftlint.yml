@@ -1,0 +1,20 @@
+# The decision specs are the behavioral contract. SwiftLint's only job here is to
+# keep free functions out of the tree. Default style rules are not enabled.
+
+only_rules:
+  - no_top_level_function
+
+excluded:
+  - .build
+  - .swiftpm
+  - DerivedData
+
+custom_rules:
+  no_top_level_function:
+    name: "No top-level functions"
+    # File-scope `func name`. Indented methods, including methods in extensions,
+    # do not match. Operator declarations (`func ==`, `func <`, …) do not match
+    # because the name must start with a letter or underscore.
+    regex: '(?m)^(?:(?:public|open|internal|package|private|fileprivate|final|static|class|override|mutating|nonmutating)[ \t]+)*func[ \t]+[A-Za-z_]'
+    message: "Top-level functions are not allowed. Put the function on a struct or enum as a static method."
+    severity: error

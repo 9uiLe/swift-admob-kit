@@ -1,0 +1,68 @@
+{
+  "invariants": [
+    {
+      "id": "INV-OFF-NO-SERVE",
+      "checks": ["tla", "swift", "ja"]
+    },
+    {
+      "id": "INV-CONSENT-BEFORE-REQUEST",
+      "checks": ["tla", "swift", "ja"]
+    },
+    {
+      "id": "INV-ADFREE-NO-INVENTORY",
+      "checks": ["tla", "swift", "ja"]
+    },
+    {
+      "id": "INV-SHOW-ORDER",
+      "checks": ["tla", "swift", "ja"]
+    },
+    {
+      "id": "INV-FREQUENCY",
+      "checks": ["tla", "swift", "ja"]
+    },
+    {
+      "id": "INV-ATT-AFTER-CONSENT",
+      "checks": ["tla", "swift", "ja"]
+    },
+    {
+      "id": "INV-SDK-AFTER-CONSENT",
+      "checks": ["tla", "swift", "ja"]
+    },
+    {
+      "id": "INV-STALE-LOAD",
+      "checks": ["tla", "swift", "ja"]
+    },
+    {
+      "id": "INV-UNKNOWN-ENV-IS-TEST",
+      "checks": ["swift", "ja"]
+    },
+    {
+      "id": "INV-PORT-OBEYS-DECISION",
+      "checks": ["swift", "ja"]
+    },
+    {
+      "id": "INV-ONE-LOAD",
+      "checks": ["tla", "swift", "ja"]
+    },
+    {
+      "id": "INV-PREPARE-OFF-IS-NOP",
+      "checks": ["tla", "swift", "ja"]
+    },
+    {
+      "id": "INV-REVOKE-DROPS-INVENTORY",
+      "checks": ["tla", "swift", "ja"]
+    },
+    {
+      "id": "INV-FAIL-DOES-NOT-SPEND-CAP",
+      "checks": ["tla", "swift", "ja"]
+    },
+    {
+      "id": "INV-PREPARE-ATTEMPT-IS-FINITE",
+      "checks": ["swift", "ja"]
+    },
+    {
+      "id": "INV-STAND-IN-NOT-IN-PRODUCTION",
+      "checks": ["tla", "swift", "ja"]
+    }
+  ]
+}
