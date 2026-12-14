@@ -156,10 +156,38 @@ jobs:
           xcodebuild test -scheme "$scheme" -destination "$destination" \
             -parallel-testing-enabled NO
 
+  lean-proofs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Cache Lean
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.elan
+            proofs/.lake
+          key: lean-v4.36.0-${{ hashFiles('proofs/lean-toolchain', 'proofs/lakefile.toml', 'proofs/**/*.lean') }}
+          restore-keys: |
+            lean-v4.36.0-
+      - name: Reject sorry, admit, and axiom
+        run: |
+          if grep -RInE --include='*.lean' --exclude-dir=.lake '\b(sorry|admit|axiom)\b' proofs; then
+            echo "::error::Lean proofs must not use sorry, admit, or axiom"
+            exit 1
+          fi
+      - name: Install elan
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Check the proofs
+        working-directory: proofs
+        run: lake build
+
   gate:
     name: CI gate
     if: always()
-    needs: [specs, core, ios]
+    needs: [specs, core, ios, lean-proofs]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

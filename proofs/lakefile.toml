@@ -1,0 +1,6 @@
+name = "AdDecision"
+version = "0.1.0"
+defaultTargets = ["AdDecision"]
+
+[[lean_lib]]
+name = "AdDecision"

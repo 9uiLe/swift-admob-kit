@@ -36,6 +36,8 @@ scripts/check_swiftlint.sh
 
 `scripts/test-core.sh` sets `SWIFT_ADMOB_KIT_GOOGLE=0` so Linux does not build Google Mobile Ads, then restores `Package.resolved`. Leave that variable unset for an iOS build that includes the adapter. A bare `swift test` with the variable set rewrites the lockfile.
 
+`proofs/` is a Lean 4 project (toolchain pinned in `proofs/lean-toolchain`, no Mathlib). It proves the decision rules for every event list, with no `sorry`, `admit`, or `axiom`. CI job `lean-proofs` builds it and greps for those words. Plain Japanese for each theorem is `docs/proofs-ja.md`. The Lean model is not the Swift code; the Swift tests still have to pass.
+
 ## Boundaries
 
 - `Sources/AdMobKitCore` must not import Google Mobile Ads, UIKit, SwiftUI, StoreKit, or App Tracking Transparency.
