@@ -4,3 +4,5 @@
 DerivedData/
 *.xcresult
 *.xcuserdata/
+*_TTrace_*
+states/

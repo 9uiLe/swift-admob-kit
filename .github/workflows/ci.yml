@@ -13,9 +13,52 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  decision-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install Swift
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
+            binutils git gnupg2 libc6-dev libcurl4-openssl-dev libedit2 \
+            libgcc-13-dev libpython3-dev libsqlite3-0 libstdc++-13-dev \
+            libxml2-dev libncurses-dev libz3-dev pkg-config tzdata unzip \
+            zlib1g-dev curl ca-certificates
+          curl -fL --retry 3 -o /tmp/swift.tar.gz \
+            https://download.swift.org/swift-6.3.3-release/ubuntu2404/swift-6.3.3-RELEASE/swift-6.3.3-RELEASE-ubuntu24.04.tar.gz
+          sudo tar -xzf /tmp/swift.tar.gz -C /opt
+          echo "/opt/swift-6.3.3-RELEASE-ubuntu24.04/usr/bin" >> "$GITHUB_PATH"
+          lib=/opt/swift-6.3.3-RELEASE-ubuntu24.04/usr/lib
+          echo "LINUX_SOURCEKIT_LIB_PATH=$lib/libsourcekitdInProc.so" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$lib" >> "$GITHUB_ENV"
+      - name: Index of guarantee ids
+        run: python3 scripts/check_invariants.py
+      - name: Model-check the ad decision spec
+        run: |
+          curl -fsSL -o /tmp/tla2tools.jar -L \
+            https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar
+          echo "76fbb13b38a2e4b954e761367bfaeeedaed75c50  /tmp/tla2tools.jar" | sha1sum -c
+          java -XX:+UseParallelGC -jar /tmp/tla2tools.jar -workers auto \
+            -config specs/AdServing.cfg specs/AdServing.tla
+      - name: Test the platform-independent core
+        run: scripts/test-core.sh
+      - name: SwiftLint free-function rule
+        run: |
+          curl -fsSL -o /tmp/swiftlint.zip -L \
+            https://github.com/realm/SwiftLint/releases/download/0.65.1/swiftlint_linux_amd64.zip
+          unzip -qo /tmp/swiftlint.zip swiftlint -d /tmp/swiftlint-bin
+          chmod +x /tmp/swiftlint-bin/swiftlint
+          SWIFTLINT=/tmp/swiftlint-bin/swiftlint scripts/check_swiftlint.sh
+
+  ios:
     runs-on: macos-26
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - name: Resolve package

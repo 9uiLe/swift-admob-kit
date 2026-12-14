@@ -1,36 +1,32 @@
 import CoreGraphics
-
-// concurrency-exception: Google Mobile Ads delegate callbacks are nonisolated and must hop to MainActor.
-@preconcurrency import GoogleMobileAds
 import SwiftUI
 import UIKit
 
-/// A host-style-neutral adaptive banner. Reserve its surrounding height in the host layout to avoid shifts.
+@preconcurrency import GoogleMobileAds
+
+/// Adaptive banner. The host reserves surrounding height when a banner should occupy space.
+/// No ad view is created unless the session returns a banner authorization.
 public struct AdMobBanner: View {
     private let slot: AdSlot
-    private let client: AdMobClient
+    private let session: AdSession
     private let maximumHeight: CGFloat
-    @State private var adUnitID: String?
+    @State private var authorization: BannerAuthorization?
     @State private var isLoaded = false
     @State private var loadedAdSize: CGSize?
 
     @MainActor
-    public init(
-        slot: AdSlot,
-        client: AdMobClient,
-        maximumHeight: CGFloat,
-    ) {
+    public init(slot: AdSlot, session: AdSession, maximumHeight: CGFloat) {
         self.slot = slot
-        self.client = client
+        self.session = session
         self.maximumHeight = maximumHeight
     }
 
     public var body: some View {
         Group {
-            if let adUnitID {
+            if let authorization {
                 GeometryReader { proxy in
                     AdMobBannerRepresentable(
-                        adUnitID: adUnitID,
+                        authorization: authorization,
                         width: proxy.size.width,
                         maximumHeight: maximumHeight,
                         isLoaded: $isLoaded,
@@ -48,14 +44,14 @@ public struct AdMobBanner: View {
             }
         }
         .task {
-            await client.waitUntilReady()
-            adUnitID = client.bannerAdUnitID(for: slot)
+            await session.prepare()
+            authorization = session.bannerAuthorization(for: slot)
         }
     }
 }
 
 private struct AdMobBannerRepresentable: UIViewRepresentable {
-    let adUnitID: String
+    let authorization: BannerAuthorization
     let width: CGFloat
     let maximumHeight: CGFloat
     @Binding var isLoaded: Bool
@@ -69,7 +65,7 @@ private struct AdMobBannerRepresentable: UIViewRepresentable {
         let container = UIView()
         container.clipsToBounds = true
         let banner = BannerView()
-        banner.adUnitID = adUnitID
+        banner.adUnitID = authorization.adUnitID
         banner.delegate = context.coordinator
         banner.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(banner)
@@ -100,15 +96,13 @@ private struct AdMobBannerRepresentable: UIViewRepresentable {
         }
 
         func loadIfNeeded(width: CGFloat, maximumHeight: CGFloat) {
-            guard let banner, width > 0, abs(width - loadedWidth) > 1 else {
-                return
-            }
+            guard let banner, width > 0, abs(width - loadedWidth) > 1 else { return }
             loadedWidth = width
             Task { @MainActor in
                 self.isLoaded.wrappedValue = false
                 self.loadedAdSize.wrappedValue = nil
                 banner.adSize = inlineAdaptiveBanner(width: width, maxHeight: maximumHeight)
-                banner.rootViewController = ConsentCoordinator.topViewController()
+                banner.rootViewController = TopViewController.find()
                 banner.load(Request())
             }
         }
