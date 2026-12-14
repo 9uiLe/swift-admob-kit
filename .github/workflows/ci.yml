@@ -13,81 +13,110 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  decision-contract:
+  # TLC and the id index do not need Swift. They run beside the Swift and iOS
+  # jobs so their time is not added to either toolchain install.
+  specs:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
-      - name: Install Swift
+      - name: Cache TLC
+        id: tlc
+        uses: actions/cache@v4
+        with:
+          path: ~/ci-tools/tla2tools.jar
+          key: tla2tools-1.8.0-76fbb13b38a2
+      - name: Model-check both specs
         run: |
-          sudo apt-get update
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
-            binutils git gnupg2 libc6-dev libcurl4-openssl-dev libedit2 \
-            libgcc-13-dev libpython3-dev libsqlite3-0 libstdc++-13-dev \
-            libxml2-dev libncurses-dev libz3-dev pkg-config tzdata unzip \
-            zlib1g-dev curl ca-certificates
-          curl -fL --retry 3 -o /tmp/swift.tar.gz \
-            https://download.swift.org/swift-6.3.3-release/ubuntu2404/swift-6.3.3-RELEASE/swift-6.3.3-RELEASE-ubuntu24.04.tar.gz
-          sudo tar -xzf /tmp/swift.tar.gz -C /opt
-          echo "/opt/swift-6.3.3-RELEASE-ubuntu24.04/usr/bin" >> "$GITHUB_PATH"
-          lib=/opt/swift-6.3.3-RELEASE-ubuntu24.04/usr/lib
-          echo "LINUX_SOURCEKIT_LIB_PATH=$lib/libsourcekitdInProc.so" >> "$GITHUB_ENV"
-          echo "LD_LIBRARY_PATH=$lib" >> "$GITHUB_ENV"
-      - name: Index of guarantee ids
-        run: python3 scripts/check_invariants.py
-      - name: Model-check the ad decision spec
-        run: |
-          curl -fsSL -o /tmp/tla2tools.jar -L \
-            https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar
-          echo "76fbb13b38a2e4b954e761367bfaeeedaed75c50  /tmp/tla2tools.jar" | sha1sum -c
-          java -XX:+UseParallelGC -jar /tmp/tla2tools.jar -workers auto \
+          set -euo pipefail
+          python3 scripts/check_invariants.py
+          jar="$HOME/ci-tools/tla2tools.jar"
+          mkdir -p "$(dirname "$jar")"
+          if [[ ! -f "$jar" ]]; then
+            curl -fsSL -o "$jar" -L \
+              https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar
+            echo "76fbb13b38a2e4b954e761367bfaeeedaed75c50  $jar" | sha1sum -c
+          fi
+          java -XX:+UseParallelGC -jar "$jar" -workers auto \
             -config specs/AdServing.cfg specs/AdServing.tla
-          java -XX:+UseParallelGC -jar /tmp/tla2tools.jar -workers auto \
+          java -XX:+UseParallelGC -jar "$jar" -workers auto \
             -config specs/StandInGuard.cfg specs/StandInGuard.tla
-      - name: Test the platform-independent core
-        run: scripts/test-core.sh
-      - name: SwiftLint free-function rule
-        run: |
-          curl -fsSL -o /tmp/swiftlint.zip -L \
-            https://github.com/realm/SwiftLint/releases/download/0.65.1/swiftlint_linux_amd64.zip
-          unzip -qo /tmp/swiftlint.zip swiftlint -d /tmp/swiftlint-bin
-          chmod +x /tmp/swiftlint-bin/swiftlint
-          SWIFTLINT=/tmp/swiftlint-bin/swiftlint scripts/check_swiftlint.sh
 
-  ios:
-    runs-on: macos-26
-    timeout-minutes: 30
+  # Core tests, stand-in tests, and SwiftLint. Google Mobile Ads is not built.
+  core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
-      - name: Resolve package
-        run: swift package resolve
+      - uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: "6.3.3"
+      - name: Cache Swift package build
+        uses: actions/cache@v4
+        with:
+          path: |
+            .build
+            ~/.cache/org.swift.swiftpm
+          key: linux-core-${{ hashFiles('Package.swift', 'Package.resolved', 'Sources/**/*.swift', 'Tests/**/*.swift') }}
+          restore-keys: |
+            linux-core-
+      - name: Test the platform-independent core
+        run: scripts/test-core.sh
+      - name: Cache SwiftLint
+        id: swiftlint
+        uses: actions/cache@v4
+        with:
+          path: ~/ci-tools/swiftlint
+          key: swiftlint-0.65.1-linux-amd64
+      - name: SwiftLint free-function rule
+        run: |
+          set -euo pipefail
+          bin="$HOME/ci-tools/swiftlint"
+          if [[ ! -x "$bin" ]]; then
+            curl -fsSL -o /tmp/swiftlint.zip -L \
+              https://github.com/realm/SwiftLint/releases/download/0.65.1/swiftlint_linux_amd64.zip
+            unzip -qo /tmp/swiftlint.zip swiftlint -d /tmp/swiftlint-bin
+            mkdir -p "$(dirname "$bin")"
+            mv /tmp/swiftlint-bin/swiftlint "$bin"
+            chmod +x "$bin"
+          fi
+          SWIFTLINT="$bin" scripts/check_swiftlint.sh
+
+  # One iOS test invocation. AdMobKitCore's product scheme has no test action
+  # (run 49226255418). SwiftAdMobKit-Package builds every target, including the
+  # Google adapter and the stand-in UI, and runs the test targets once.
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Cache Xcode and SwiftPM
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Developer/Xcode/DerivedData
+            ~/Library/Caches/org.swift.swiftpm
+          key: ios-${{ hashFiles('Package.swift', 'Package.resolved') }}
+          restore-keys: |
+            ios-
       - name: Test
         run: |
           set -euo pipefail
-          xcodebuild -list
-          schemes="$(
-            xcodebuild -list -json | python3 -c '
-          import json, sys
-          raw = sys.stdin.read()
-          data = json.loads(raw[raw.find("{") :])
-          container = data.get("project") or data.get("workspace") or {}
-          print("\n".join(container.get("schemes", [])))
-          '
-          )"
-          printf 'Schemes:\n%s\n' "$schemes"
+          schemes="$(xcodebuild -list)"
+          printf '%s\n' "$schemes"
           destination='platform=iOS Simulator,name=iPhone 17 Pro,OS=latest'
-          found=0
-          for scheme in AdMobKitCore AdMobKit SwiftAdMobKit; do
-            if printf '%s\n' "$schemes" | grep -qx "$scheme"; then
-              found=1
-              xcodebuild test -scheme "$scheme" -destination "$destination"
-            fi
-          done
-          if [[ "$found" -eq 0 ]]; then
-            echo "No AdMobKit scheme was generated. Listed schemes: ${schemes}" >&2
+          if printf '%s\n' "$schemes" | grep -qE '^[[:space:]]*SwiftAdMobKit-Package[[:space:]]*$'; then
+            scheme="SwiftAdMobKit-Package"
+          elif printf '%s\n' "$schemes" | grep -qE '^[[:space:]]*AdMobKit[[:space:]]*$'; then
+            scheme="AdMobKit"
+          else
+            echo "No package test scheme was generated." >&2
             exit 1
           fi
+          echo "Testing scheme ${scheme}"
+          xcodebuild test -scheme "$scheme" -destination "$destination" \
+            -parallel-testing-enabled NO

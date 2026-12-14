@@ -6,6 +6,14 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SWIFTLINT="${SWIFTLINT:-swiftlint}"
 
+if [[ -z "${LINUX_SOURCEKIT_LIB_PATH:-}" ]] && command -v swift >/dev/null 2>&1; then
+  swift_lib="$(cd "$(dirname "$(command -v swift)")/../lib" && pwd)"
+  if [[ -f "$swift_lib/libsourcekitdInProc.so" ]]; then
+    export LINUX_SOURCEKIT_LIB_PATH="$swift_lib/libsourcekitdInProc.so"
+    export LD_LIBRARY_PATH="$swift_lib:${LD_LIBRARY_PATH:-}"
+  fi
+fi
+
 if [[ -z "${LINUX_SOURCEKIT_LIB_PATH:-}" ]]; then
   for candidate in /opt/swift-*/usr/lib/libsourcekitdInProc.so; do
     if [[ -f "$candidate" ]]; then
