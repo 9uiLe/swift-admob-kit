@@ -156,7 +156,7 @@ public final class GoogleAdNetwork: AdNetworkPort {
         return .denied(privacyOptionsRequired: privacyOptionsRequired)
     }
 
-    private func clear(_ slot: AdSlot, format: AdFormat) {
+    private func clear(_ slot: AdSlot, format: AdMobKitCore.AdFormat) {
         switch format {
         case .banner:
             break
