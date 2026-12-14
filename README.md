@@ -3,6 +3,8 @@
 [![CI](https://github.com/9uiLe/swift-admob-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/9uiLe/swift-admob-kit/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
+何のためのライブラリか（日本語と英語）: [docs/problem.md](docs/problem.md).
+
 `AdMobKit` decides when an ad may be requested or shown, then talks to Google Mobile Ads only if that decision says yes.
 
 The core is a Swift 6, `MainActor` session with an explicit off switch. An app can ship the call sites now, with ads off, without linking the Google SDK and without consent prompts, tracking prompts, or ad requests. Turning ads on later is a change at the composition root: enable a policy and pass the Google adapter. Consent, App Tracking Transparency, an ad-free entitlement, and frequency caps are part of that decision, not comments around the SDK.
