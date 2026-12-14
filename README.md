@@ -15,6 +15,12 @@ Design notes: [docs/DESIGN.md](docs/DESIGN.md). The same rules in everyday Japan
 - Swift 6.3 or later
 - Xcode 26 or later, when building the iOS adapter
 
+Those floors are set in `Package.swift`: `platforms: [.iOS(.v26)]`, `// swift-tools-version: 6.3`, and `swiftLanguageModes: [.v6]`. They are the versions this package is written and tested against. They are not forced by one call in the source.
+
+The decision code uses Swift 6 concurrency (`MainActor`, `Sendable`, strict checking). The manifest asks for the Swift 6 language mode. The tools version is 6.3 because that is the toolchain CI installs, and the manifest reads `Context.environment` to omit the Google product when `SWIFT_ADMOB_KIT_GOOGLE=0`. Xcode 26 is what ships the iOS 26 SDK and that compiler.
+
+The adapter uses StoreKit `AppTransaction` (available since iOS 16), App Tracking Transparency (iOS 14), and Google Mobile Ads from 13.6.0. None of those, on their own, require iOS 26. The package still refuses an older deployment target because the manifest says so. The Google dependency pin is not lowered.
+
 The decision core (`AdMobKitCore`) builds and tests on Linux. It does not link Google Mobile Ads.
 
 ## Installation
@@ -29,6 +35,20 @@ Depend on `AdMobKitCore` while ads are off:
 When ads ship, depend on `AdMobKit` instead. That product re-exports the core and links Google Mobile Ads. Feature code can keep importing `AdMobKitCore` and talking to `AdSession`. Only the composition root needs `AdMobKit` and `GoogleAdNetwork`.
 
 Linking and calling are separate. An app that links `AdMobKit` but never calls `enable` still gets no consent prompt, no tracking prompt, and no ad request. An app that never adds the `AdMobKit` product does not link the SDK at all.
+
+## Mediation
+
+`GoogleAdNetwork.startSDK()` calls `MobileAds.shared.disableMediationInitialization()` and then `MobileAds.shared.start()`. Google therefore does not initialize mediation adapters during startup.
+
+That is deliberate. Turning ads on should start Google Mobile Ads, not every partner SDK that happens to be linked. Partner initialization is extra process startup, extra network use, and extra privacy surface. This package does not ship mediation adapters and has no switch to leave Google's automatic mediation initialization on.
+
+An app that wants mediation still uses this adapter, then does the partner work itself:
+
+1. Link each mediation adapter in the app target, not in this package.
+2. Add that partner's `SKAdNetworkItems` and privacy manifest. Keep the list current with Google's mediation guide.
+3. After `prepare()` has finished and `servingStatus` is `.ready` (the Google SDK has started), initialize each adapter with that partner's own API.
+
+There is no method on `GoogleAdNetwork` that turns `disableMediationInitialization()` off. Automatic mediation initialization would mean replacing this startup path.
 
 ## Host app setup
 
@@ -155,6 +175,19 @@ An end-to-end target that must not link the SDK depends only on `AdMobKitCore`. 
 | `AdMobKit.StandIn.EarnReward` | Rewarded and rewarded-interstitial only. Tap returns `.rewarded(amount:)`. |
 
 The same constants are `StandInAccessibility` in `AdMobKitCore`.
+
+## Sample
+
+`Examples/StandInSample` is a small iOS app that links only `AdMobKitCore`. Its composition root calls `AdComposition.useStandIn`. Without the launch flag the session stays off and the Google branch is not compiled. The shared scheme passes both `-AdMobKitStandIn` and `ADMOB_KIT_STAND_IN=1`, so Run shows a banner, an interstitial button, and a rewarded button. Either flag alone is enough. Turn both off in the scheme to see the off state.
+
+CI does not build this app. A second iOS app build would sit on top of the adapter test, which already compiles the kit. Open the project in Xcode 26 and run the `StandInSample` scheme on an iOS 26 simulator, or:
+
+```sh
+xcodebuild -project Examples/StandInSample/StandInSample.xcodeproj \
+  -scheme StandInSample \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
+  build
+```
 
 ## Environment safety
 

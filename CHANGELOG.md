@@ -4,7 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-14
+
+### Migration
+
+`AdMobClient` is gone. Create `AdSession()` and leave it off until ads ship. At the composition root, call `enable(EnabledAdPolicy(...), network: GoogleAdNetwork())`. Replace `AdMobConfiguration` with `EnabledAdPolicy`, `AdMobFormat` with `AdFormat`, and `unavailable` with `notServed`. `prepare()` no longer skips consent in DEBUG or the Simulator; pass `consentRequirement: .assumedGranted` when that is what you want. After a fullscreen ad, call `load` again. The kit does not reload by itself.
 
 ### Changed
 
@@ -29,6 +33,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A TLA+ model of the decision rules, checked by TLC, plus exhaustive Swift checks of the same rules.
 - SwiftLint rule `no_top_level_function`, run in CI.
 - `StandInAdNetwork` and `AdSlotBanner` for UI tests. The stand-in does not link Google Mobile Ads. A release build cannot arm it, and it will not show UI for a production unit id.
+- `GoogleAdNetwork.startSDK()` disables mediation-adapter initialization before starting Google Mobile Ads. Partner SDKs are not started by this package.
+- `Examples/StandInSample`, an app that links only the core and arms the stand-in from `-AdMobKitStandIn` or `ADMOB_KIT_STAND_IN=1`.
 
 ## [0.1.0] - 2026-07-11
 
