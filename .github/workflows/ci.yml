@@ -64,7 +64,28 @@ jobs:
       - name: Resolve package
         run: swift package resolve
       - name: Test
-        run: >-
-          xcodebuild test
-          -scheme SwiftAdMobKit
-          -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=latest'
+        run: |
+          set -euo pipefail
+          xcodebuild -list
+          schemes="$(
+            xcodebuild -list -json | python3 -c '
+          import json, sys
+          raw = sys.stdin.read()
+          data = json.loads(raw[raw.find("{") :])
+          container = data.get("project") or data.get("workspace") or {}
+          print("\n".join(container.get("schemes", [])))
+          '
+          )"
+          printf 'Schemes:\n%s\n' "$schemes"
+          destination='platform=iOS Simulator,name=iPhone 17 Pro,OS=latest'
+          found=0
+          for scheme in AdMobKitCore AdMobKit SwiftAdMobKit; do
+            if printf '%s\n' "$schemes" | grep -qx "$scheme"; then
+              found=1
+              xcodebuild test -scheme "$scheme" -destination "$destination"
+            fi
+          done
+          if [[ "$found" -eq 0 ]]; then
+            echo "No AdMobKit scheme was generated. Listed schemes: ${schemes}" >&2
+            exit 1
+          fi

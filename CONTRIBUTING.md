@@ -17,7 +17,7 @@ scripts/test-core.sh
 scripts/check_swiftlint.sh
 
 xcodebuild test \
-  -scheme SwiftAdMobKit \
+  -scheme AdMobKit \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=latest'
 ```
 

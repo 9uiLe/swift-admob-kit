@@ -145,9 +145,11 @@ iOS adapter tests:
 
 ```sh
 xcodebuild test \
-  -scheme SwiftAdMobKit \
+  -scheme AdMobKit \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=latest'
 ```
+
+`xcodebuild -list` shows the scheme names. With both products present they follow the product names `AdMobKitCore` and `AdMobKit`.
 
 ## License
 
