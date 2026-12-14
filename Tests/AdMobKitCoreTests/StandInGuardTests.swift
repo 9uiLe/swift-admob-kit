@@ -88,7 +88,7 @@ final class StandInGuardTests: XCTestCase {
     }
 
     func testInteractiveStandInObeysTheFrequencyCap() async {
-        let network = StandInAdNetwork(armed: true)
+        let network = StandInAdNetwork(script: StandInScript(present: .dismissWithoutUI), armed: true)
         let session = AdSession(policy: policy(frequency: .atMostPerSession(1)), network: network)
         await session.prepare()
         XCTAssertEqual(session.servingStatus, .ready)

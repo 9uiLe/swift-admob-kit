@@ -50,6 +50,8 @@ public final class StandInAdNetwork: AdNetworkPort {
         switch script.present {
         case .failImmediately:
             return .failed
+        case .dismissWithoutUI:
+            return StandInFullscreen.finishedWithoutUI(format: authorization.format, rewardAmount: script.rewardAmount)
         case .interactive:
             return await StandInFullscreen.present(
                 slot: authorization.slot,
@@ -96,15 +98,19 @@ public enum AdComposition {
 }
 
 enum StandInFullscreen {
+    static func finishedWithoutUI(format: AdFormat, rewardAmount: Int) -> PresentResult {
+        if format == .rewarded || format == .rewardedInterstitial {
+            return .rewarded(amount: rewardAmount)
+        }
+        return .dismissed
+    }
+
     @MainActor
     static func present(slot: AdSlot, format: AdFormat, rewardAmount: Int) async -> PresentResult {
         #if canImport(UIKit)
         await StandInFullscreenController.present(slot: slot, format: format, rewardAmount: rewardAmount)
         #else
-        if format == .rewarded || format == .rewardedInterstitial {
-            return .rewarded(amount: rewardAmount)
-        }
-        return .dismissed
+        return finishedWithoutUI(format: format, rewardAmount: rewardAmount)
         #endif
     }
 }

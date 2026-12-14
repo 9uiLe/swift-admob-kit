@@ -24,6 +24,8 @@ public enum StandInGuard {
 public enum StandInPresentMode: Equatable, Sendable {
     /// Show the stand-in screen and wait for its button. No timer.
     case interactive
+    /// Finish without a screen. Used when no host view exists, including Linux.
+    case dismissWithoutUI
     /// Return a presentation failure without showing a screen.
     case failImmediately
 }
