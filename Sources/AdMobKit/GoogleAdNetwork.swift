@@ -173,15 +173,15 @@ package final class LiveGoogleSDK: GoogleMobileAdsStarting, GoogleFullScreenLoad
         self.owner = owner
     }
 
-    func disableMediationInitialization() {
+    package func disableMediationInitialization() {
         MobileAds.shared.disableMediationInitialization()
     }
 
-    func start() async {
+    package func start() async {
         _ = await MobileAds.shared.start()
     }
 
-    func loadInterstitial(slot: AdSlot, adUnitID: String) async throws {
+    package func loadInterstitial(slot: AdSlot, adUnitID: String) async throws {
         do {
             owner.interstitials[slot] = try await InterstitialAd.load(with: adUnitID, request: Request())
         } catch {
@@ -190,7 +190,7 @@ package final class LiveGoogleSDK: GoogleMobileAdsStarting, GoogleFullScreenLoad
         }
     }
 
-    func loadRewarded(slot: AdSlot, adUnitID: String) async throws {
+    package func loadRewarded(slot: AdSlot, adUnitID: String) async throws {
         do {
             owner.rewarded[slot] = try await RewardedAd.load(with: adUnitID, request: Request())
         } catch {
@@ -199,7 +199,7 @@ package final class LiveGoogleSDK: GoogleMobileAdsStarting, GoogleFullScreenLoad
         }
     }
 
-    func loadRewardedInterstitial(slot: AdSlot, adUnitID: String) async throws {
+    package func loadRewardedInterstitial(slot: AdSlot, adUnitID: String) async throws {
         do {
             owner.rewardedInterstitials[slot] = try await RewardedInterstitialAd.load(with: adUnitID, request: Request())
         } catch {
