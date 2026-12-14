@@ -14,9 +14,9 @@ import UIKit
 /// consent policy, frequency, or which unit id to use.
 @MainActor
 public final class GoogleAdNetwork: AdNetworkPort {
-    private var interstitials: [AdSlot: InterstitialAd] = [:]
-    private var rewarded: [AdSlot: RewardedAd] = [:]
-    private var rewardedInterstitials: [AdSlot: RewardedInterstitialAd] = [:]
+    fileprivate var interstitials: [AdSlot: InterstitialAd] = [:]
+    fileprivate var rewarded: [AdSlot: RewardedAd] = [:]
+    fileprivate var rewardedInterstitials: [AdSlot: RewardedInterstitialAd] = [:]
 
     public init() {}
 
@@ -32,11 +32,10 @@ public final class GoogleAdNetwork: AdNetworkPort {
             )
             return .failed
         }
-        let privacyOptionsRequired = ConsentInformation.shared.privacyOptionsRequirementStatus == .required
-        if ConsentInformation.shared.canRequestAds {
-            return .allowed(privacyOptionsRequired: privacyOptionsRequired)
-        }
-        return .denied(privacyOptionsRequired: privacyOptionsRequired)
+        return GoogleAdapterDecisions.consentFormResult(
+            canRequestAds: ConsentInformation.shared.canRequestAds,
+            privacyOptionsRequired: ConsentInformation.shared.privacyOptionsRequirementStatus == .required,
+        )
     }
 
     public func requestTrackingAuthorization() async {
@@ -68,40 +67,20 @@ public final class GoogleAdNetwork: AdNetworkPort {
     }
 
     public func startSDK() async -> SDKStartResult {
-        MobileAds.shared.disableMediationInitialization()
-        _ = await MobileAds.shared.start()
-        return .started
+        await GoogleSDKStartup.start(LiveGoogleSDK(owner: self))
     }
 
     public func requestLoad(_ authorization: LoadAuthorization) async -> LoadResult {
-        do {
-            switch authorization.format {
-            case .banner:
-                return .failed
-            case .interstitial:
-                interstitials[authorization.slot] = try await InterstitialAd.load(
-                    with: authorization.adUnitID,
-                    request: Request(),
-                )
-            case .rewarded:
-                rewarded[authorization.slot] = try await RewardedAd.load(
-                    with: authorization.adUnitID,
-                    request: Request(),
-                )
-            case .rewardedInterstitial:
-                rewardedInterstitials[authorization.slot] = try await RewardedInterstitialAd.load(
-                    with: authorization.adUnitID,
-                    request: Request(),
-                )
-            }
-            return .loaded
-        } catch {
+        let result = await GoogleLoadDispatch.load(
+            slot: authorization.slot,
+            format: authorization.format,
+            adUnitID: authorization.adUnitID,
+            client: LiveGoogleSDK(owner: self),
+        )
+        if result == .failed, GoogleAdapterDecisions.fullScreenLoad(for: authorization.format) != .notRequested {
             clear(authorization.slot, format: authorization.format)
-            AdMobKitLog.logger.error(
-                "failed to load ad for slot=\(authorization.slot.rawValue, privacy: .public): \(String(describing: error), privacy: .public)",
-            )
-            return .failed
         }
+        return result
     }
 
     public func requestPresent(_ authorization: PresentAuthorization) async -> PresentResult {
@@ -149,11 +128,10 @@ public final class GoogleAdNetwork: AdNetworkPort {
             )
             return .failed
         }
-        let privacyOptionsRequired = ConsentInformation.shared.privacyOptionsRequirementStatus == .required
-        if ConsentInformation.shared.canRequestAds {
-            return .stillAllowed(privacyOptionsRequired: privacyOptionsRequired)
-        }
-        return .denied(privacyOptionsRequired: privacyOptionsRequired)
+        return GoogleAdapterDecisions.privacyOptionsResult(
+            canRequestAds: ConsentInformation.shared.canRequestAds,
+            privacyOptionsRequired: ConsentInformation.shared.privacyOptionsRequirementStatus == .required,
+        )
     }
 
     private func clear(_ slot: AdSlot, format: AdMobKitCore.AdFormat) {
@@ -188,6 +166,56 @@ public final class GoogleAdNetwork: AdNetworkPort {
 }
 
 @MainActor
+package final class LiveGoogleSDK: GoogleMobileAdsStarting, GoogleFullScreenLoading {
+    unowned let owner: GoogleAdNetwork
+
+    init(owner: GoogleAdNetwork) {
+        self.owner = owner
+    }
+
+    package func disableMediationInitialization() {
+        MobileAds.shared.disableMediationInitialization()
+    }
+
+    package func start() async {
+        _ = await MobileAds.shared.start()
+    }
+
+    package func loadInterstitial(slot: AdSlot, adUnitID: String) async throws {
+        do {
+            owner.interstitials[slot] = try await InterstitialAd.load(with: adUnitID, request: Request())
+        } catch {
+            logLoadFailure(slot: slot, error: error)
+            throw error
+        }
+    }
+
+    package func loadRewarded(slot: AdSlot, adUnitID: String) async throws {
+        do {
+            owner.rewarded[slot] = try await RewardedAd.load(with: adUnitID, request: Request())
+        } catch {
+            logLoadFailure(slot: slot, error: error)
+            throw error
+        }
+    }
+
+    package func loadRewardedInterstitial(slot: AdSlot, adUnitID: String) async throws {
+        do {
+            owner.rewardedInterstitials[slot] = try await RewardedInterstitialAd.load(with: adUnitID, request: Request())
+        } catch {
+            logLoadFailure(slot: slot, error: error)
+            throw error
+        }
+    }
+
+    private func logLoadFailure(slot: AdSlot, error: Error) {
+        AdMobKitLog.logger.error(
+            "failed to load ad for slot=\(slot.rawValue, privacy: .public): \(String(describing: error), privacy: .public)",
+        )
+    }
+}
+
+@MainActor
 enum TopViewController {
     static func find() -> UIViewController? {
         let windows = UIApplication.shared.connectedScenes
@@ -212,10 +240,7 @@ private final class FullScreenEvents: NSObject, FullScreenContentDelegate {
     }
 
     func rewardedResult(or outcome: PresentResult) -> PresentResult {
-        if let rewardAmount {
-            return .rewarded(amount: rewardAmount)
-        }
-        return outcome == .failed ? .failed : outcome
+        GoogleAdapterDecisions.presentResult(outcome: outcome, rewardAmount: rewardAmount)
     }
 
     func run(present: () -> Void) async -> PresentResult {
@@ -233,7 +258,7 @@ private final class FullScreenEvents: NSObject, FullScreenContentDelegate {
 
     nonisolated func adDidDismissFullScreenContent(_: FullScreenPresentingAd) {
         Task { @MainActor in
-            self.finish(with: self.impressionRecorded ? .completed : .dismissed)
+            self.finish(with: GoogleAdapterDecisions.dismissedFullScreen(impressionRecorded: self.impressionRecorded))
         }
     }
 
