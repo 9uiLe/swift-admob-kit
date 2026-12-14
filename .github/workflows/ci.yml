@@ -52,9 +52,31 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
-      - uses: swift-actions/setup-swift@v2
+      - name: Cache Swift toolchain
+        id: swift-toolchain
+        uses: actions/cache@v4
         with:
-          swift-version: "6.3.3"
+          path: /opt/swift-6.3.3-RELEASE-ubuntu24.04
+          key: swift-6.3.3-ubuntu2404-x64
+      - name: Install Swift
+        if: steps.swift-toolchain.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
+            binutils git gnupg2 libc6-dev libcurl4-openssl-dev libedit2 \
+            libgcc-13-dev libpython3-dev libsqlite3-0 libstdc++-13-dev \
+            libxml2-dev libncurses-dev libz3-dev pkg-config tzdata unzip \
+            zlib1g-dev curl ca-certificates
+          curl -fL --retry 3 -o /tmp/swift.tar.gz \
+            https://download.swift.org/swift-6.3.3-release/ubuntu2404/swift-6.3.3-RELEASE/swift-6.3.3-RELEASE-ubuntu24.04.tar.gz
+          sudo mkdir -p /opt
+          sudo tar -xzf /tmp/swift.tar.gz -C /opt
+      - name: Put Swift on PATH
+        run: |
+          echo "/opt/swift-6.3.3-RELEASE-ubuntu24.04/usr/bin" >> "$GITHUB_PATH"
+          lib=/opt/swift-6.3.3-RELEASE-ubuntu24.04/usr/lib
+          echo "LINUX_SOURCEKIT_LIB_PATH=$lib/libsourcekitdInProc.so" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$lib" >> "$GITHUB_ENV"
       - name: Cache Swift package build
         uses: actions/cache@v4
         with:

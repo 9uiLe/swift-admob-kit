@@ -187,11 +187,12 @@ final class StandInFullscreenController: UIViewController {
     }
 }
 
+@MainActor
 enum StandInHost {
     static func topViewController() -> UIViewController? {
         let windows = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
-            .flatMap(\.windows)
+            .flatMap { scene in scene.windows }
         var top = (windows.first { $0.isKeyWindow } ?? windows.first)?.rootViewController
         while let presented = top?.presentedViewController {
             top = presented
